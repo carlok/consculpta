@@ -1119,20 +1119,20 @@ function initAiBreeder(){
   $('curSet').open = !usable() && AI.on;
   syncAI();
 }
-/* ================= Snapshot and shader export ================= */
+/* ================= Snapshot, shader and 3D model export ================= */
 const sheet = $('sheet');
 let sheetReturn = null;
 function openSheet(view){
   sheetReturn = document.activeElement;
-  $('snapView').hidden = view !== 'snap'; $('glslView').hidden = view !== 'glsl';
-  $('sheetTitle').textContent = view === 'snap' ? 'Snapshot' : 'Shader code';
+  $('snapView').hidden = view !== 'snap'; $('glslView').hidden = view !== 'glsl'; $('meshView').hidden = view !== 'mesh';
+  $('sheetTitle').textContent = {snap:'Snapshot', glsl:'Shader code', mesh:'3D model'}[view];
   sheet.querySelector('.sheet-panel').classList.toggle('wide', view === 'snap');
   if (!sheet.open) sheet.showModal();
   $('sheetClose').focus();
 }
 /* A modal <dialog>: focus stays inside, the page behind is inert, Escape closes it natively. */
 function closeSheet(){ if (sheet.open) sheet.close(); }
-sheet.addEventListener('close', () => { cancelSnapshot(); if (sheetReturn && sheetReturn.focus) sheetReturn.focus(); });
+sheet.addEventListener('close', () => { cancelSnapshot(); cancelMesh(); if (sheetReturn && sheetReturn.focus) sheetReturn.focus(); });
 $('sheetClose').addEventListener('click', closeSheet);
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
 /* Page-wide shortcuts. Skipped while typing, while a sheet or dialog is open, and for keys the stage already used. */
@@ -1396,6 +1396,80 @@ $('glsl').addEventListener('click', () => {
 });
 $('glslCopy').addEventListener('click', () => copyText($('glslText').value, 'Shader copied. Paste it into a new shader on shadertoy.com.', $('glslText')));
 $('glslSave').addEventListener('click', () => saveFile(`consculpta-G${S.gen}-${E.tag(S.parent)}.txt`, $('glslText').value, $('glslSave')));
+
+/* 3D model: E.meshSteps builds the mesh in slices between frames. Detail needs a rebuild; pieces, size and format do not. */
+const MESH_BIG = 200000;   // triangles; the import limit of some CAD tools, Sculta among them
+const MESH_OPTS = ['meshCells', 'meshPieces', 'meshSize', 'meshFormat'];
+let meshJob = null, meshDone = null;
+try {
+  const o = JSON.parse(localStorage.getItem('nsb.mesh') || 'null') || {};
+  MESH_OPTS.forEach(k => { const el = $(k); if (el.options ? [...el.options].some(x => x.value === o[k]) : Number(o[k]) >= 5 && Number(o[k]) <= 1000) el.value = o[k]; });
+} catch (e) {}
+const meshSize = () => Math.min(1000, Math.max(5, Number($('meshSize').value) || 100));
+function cancelMesh(){ if (meshJob){ meshJob = null; $('meshBar').style.width = '0%'; $('meshMsg').textContent = 'Stopped.'; } $('meshGo').disabled = false; }
+function clearMesh(msg){
+  meshDone = null; $('meshSave').hidden = true; $('meshNotes').hidden = true;
+  $('meshBar').style.width = '0%'; $('meshMsg').textContent = msg;
+}
+function showMesh(){
+  const {mesh, label} = meshDone, all = $('meshPieces').value === 'all', kind = $('meshFormat').value;
+  const model = meshDone.model = E.modelFrom(mesh, {size:meshSize(), all});
+  if (!model){ clearMesh('There is nothing to export: the shape is empty.'); return; }
+  const n = model.triangles.length/3, used = all ? mesh.pieces : mesh.pieces.slice(0, 1);
+  const loose = mesh.pieces.length - 1, total = mesh.pieces.reduce((a, p) => a + p.volume, 0), share = 100*mesh.pieces[0].volume/total;
+  const hollows = used.reduce((a, p) => a + p.hollows, 0), many = (k, one, more) => k === 1 ? one : `${k.toLocaleString('en')} ${more}`;
+  const pct = share > 99.9 ? 'over 99.9' : share.toFixed(share < 99 ? 0 : 1);
+  $('meshMsg').textContent = `${label} · ${n.toLocaleString('en')} triangles · ${model.dims.map(d => d.toFixed(1)).join(' × ')} mm`;
+  const notes = [];
+  if (loose && all) notes.push(`${many(mesh.pieces.length, 'one', 'separate pieces')}. The loose ones will fall apart when printed.`);
+  else if (loose) notes.push(`${many(loose, 'One loose piece is', 'loose pieces are')} left out. The largest piece is ${pct}% of the volume.`);
+  if (hollows) notes.push(`${many(hollows, 'One sealed hollow', 'sealed hollows')} inside, which can trap resin or powder.`);
+  if (n > MESH_BIG) notes.push(`More than ${MESH_BIG.toLocaleString('en')} triangles, which some CAD tools refuse (Sculta is one). Choose less detail for those.`);
+  $('meshNotes').replaceChildren(...notes.map(t => Object.assign(document.createElement('li'), {textContent:t})));
+  $('meshNotes').hidden = !notes.length;
+  $('meshSave').textContent = `Save ${kind.toUpperCase()}`; $('meshSave').hidden = false;
+}
+$('mesh').addEventListener('click', () => {
+  const label = `G${S.gen} · ${E.tag(S.parent)}`;
+  if (meshDone && (meshDone.key !== E.encode(S.parent) || meshDone.morph !== S.morphT)) clearMesh(`The shape has changed. Press Build to model ${label}; the earlier one was cleared.`);
+  else if (!meshDone) clearMesh(`Builds ${label}${S.morphT ? ' as morphed right now' : ''}.`);
+  openSheet('mesh');
+});
+$('meshGo').addEventListener('click', () => {
+  if (meshJob) return;
+  const g = E.cloneG(S.parent), label = `G${S.gen} · ${E.tag(g)}`;
+  clearMesh(`Building ${label}…`); $('meshGo').disabled = true;
+  const job = meshJob = {steps:E.meshSteps(g, {cells:Number($('meshCells').value), morph:S.morphT})};
+  const done = {key:E.encode(g), label, file:`consculpta-G${S.gen}-${E.tag(g)}`, morph:S.morphT};
+  const slice = () => {
+    if (meshJob !== job) return;
+    const until = performance.now() + 20;
+    try {
+      let s;
+      do s = job.steps.next(); while (!s.done && performance.now() < until);
+      if (!s.done){ $('meshBar').style.width = (100*s.value).toFixed(1) + '%'; setTimeout(slice, 0); return; }
+      meshJob = null; $('meshGo').disabled = false; $('meshBar').style.width = '100%';
+      meshDone = {...done, mesh:s.value}; showMesh();
+    } catch (e) {
+      meshJob = null; $('meshGo').disabled = false;
+      clearMesh('The model could not be built: ' + ((e && e.message) || 'unknown error') + '. Try less detail.');
+    }
+  };
+  setTimeout(slice, 0);
+});
+MESH_OPTS.forEach(id => $(id).addEventListener('change', () => {
+  if (id === 'meshSize') $('meshSize').value = meshSize();
+  try { localStorage.setItem('nsb.mesh', JSON.stringify(Object.fromEntries(MESH_OPTS.map(k => [k, $(k).value])))); } catch (e) {}
+  if (id === 'meshCells'){ cancelMesh(); if (meshDone) clearMesh('Detail changed. Press Build again.'); }
+  else if (meshDone) showMesh();
+}));
+$('meshSave').addEventListener('click', () => {
+  if (!meshDone || !meshDone.model) return;
+  const {model, file, label, key, morph} = meshDone, obj = $('meshFormat').value === 'obj';
+  const notes = [`Consculpta ${label}`, 'Units: millimetres, z up', `Genome: ${key}`, ...(morph ? [`Morph offset: ${morph}`] : [])];
+  const data = obj ? E.toOBJ(model, notes) : E.toSTL(model, label.replace('·', '-'));
+  saveFile(`${file}.${obj ? 'obj' : 'stl'}`, new Blob([data], {type:obj ? 'model/obj' : 'model/stl'}), $('meshSave'));
+});
 
 let toastTimer = 0, toastKind = '';
 /* opt.action adds a button (e.g. Undo) and keeps the toast up longer; hovering or focusing it holds it open. */

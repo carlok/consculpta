@@ -96,3 +96,14 @@ Maintainer choices and project defaults. Items marked **TBD** need a maintainer 
 | Sound library | **Tone.js** `15.1.22` (MIT) | Sampler, effects chain; bundled into `legacy/audio.bundle.js`, which the page injects only on the first Sound click |
 | Instrument samples | **Versilian Community Sample Library** subset (CC0-1.0) | Vendored in `third_party/vcsl/` (~4.3 MB MP3) by `scripts/vcsl-fetch.mjs` from a pinned commit; no third-party requests at runtime |
 | Fallback | Oscillator synth (`src/audio/synth.js`) | Plays until an ensemble's samples load, or if they fail |
+
+## 3D model export
+
+| Decision | Choice | Notes |
+|----------|--------|-------|
+| Mesher | Marching tetrahedra in `src/engine/mesh.js`, no dependency | Closed and manifold by construction; more triangles than marching cubes |
+| Threading | Main thread, in 20 ms slices | No worker, so it also works from `file://` |
+| Default piece | Largest only | Bred shapes often carry loose specks; the sheet says how many were left out |
+| Orientation and units | z up, millimetres, longest side 100 | What slicers and most CAD tools expect |
+| Formats | Binary STL, OBJ | OBJ comments carry the genome code; colours are not exported |
+| Differences from the screen | The mesh can show more material | The live view stops after 120 ray steps (96 on touch screens), so it misses some walls at the back of rough shapes; the mesh does not |

@@ -21,7 +21,7 @@ Open the [live site](https://carlok.github.io/consculpta/) in a WebGL 2 browser.
    Rest the pointer on a thumbnail (long-press on a touch screen) to preview it on the main stage first. The strip of chips under the stage lists your last ten parents; click one to go back to it.
 2. **Kept specimens** — Press **Keep** to pin the current parent on the shelf. When the shelf is non-empty, some offspring crossbreed with a kept formula.
 3. **Genome** — The genome panel (open by default; closing it is remembered) lets you edit the formula, scalars, and palette (or pick one of the palette presets), or paste a genome code and **Load**. **Copy link** gives a URL that opens the current specimen for anyone.
-4. **Export** — **Shader code** opens a sheet with a Shadertoy-ready GLSL export; **Snapshot** renders a high-resolution PNG from the current camera.
+4. **Export** — **Shader code** opens a sheet with a Shadertoy-ready GLSL export; **Snapshot** renders a high-resolution PNG from the current camera. **3D model** builds a closed triangle mesh and saves it as STL or OBJ, in millimetres, for 3D printing or CAD. It keeps only the largest piece unless you ask for all of them, and tells you about loose pieces, sealed hollows and very large meshes. Colours are not included.
 5. **Large view** — On wide screens, **Large view** toggles a wider main stage versus giving the litter grid more room in the layout. On a first visit with no saved preference, it starts **off**. Your choice is stored in this browser (`localStorage` key `nsb.big`).
 6. **Undo and shortcuts** — **Undo** / **Redo** step through parents; most actions also show an Undo button in the toast. Press `?` for the keyboard shortcuts (`1`–`6` adopt, `N` new litter, `K` keep, `Z` undo).
 7. **Theme** — The footer switch picks System, Light or Dark; the choice is stored as `nsb.theme`.
@@ -36,7 +36,7 @@ Consculpta has **no backend**. The app runs entirely in your browser.
 - **Requests** go **directly** from your browser to the endpoint you configure (Anthropic API or an OpenAI-compatible base URL). Keys are not sent to the Consculpta repository, GitHub Pages, or any project server.
 - **Logging** — The app does not log API keys or model responses to a remote service. Provider traffic is between you and that provider under their terms.
 
-Other preferences (genome, current litter, recent parents for Undo, shelf, mutation rate, layout, theme, snapshot options, AI settings without keys) may be stored locally under `nsb.v3`, `nsb.ai`, `nsb.snap`, `nsb.theme`, and related keys so you can resume a session.
+Other preferences (genome, current litter, recent parents for Undo, shelf, mutation rate, layout, theme, snapshot and 3D model options, AI settings without keys) may be stored locally under `nsb.v3`, `nsb.ai`, `nsb.snap`, `nsb.mesh`, `nsb.theme`, and related keys so you can resume a session.
 
 ## Development
 

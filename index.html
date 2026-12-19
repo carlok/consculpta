@@ -49,7 +49,7 @@
         <span class="sep" aria-hidden="true"></span>
         <button class="btn" id="snap" type="button">Snapshot</button>
         <button class="btn" id="glsl" type="button">Shader code</button>
-        <span class="sep only-wide" aria-hidden="true"></span>
+        <button class="btn" id="mesh" type="button">3D model</button>
         <button class="btn only-wide" id="bigView" type="button" aria-pressed="false">Large view</button>
       </div>
     </section>
@@ -238,6 +238,30 @@
         <button class="btn" id="glslSave" type="button" hidden>Save as .txt</button>
         <a class="btn" href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer">Open Shadertoy</a>
         <span class="mono muted" id="glslInfo"></span>
+      </div>
+    </div>
+    <div id="meshView" style="display:grid;gap:12px" hidden>
+      <p class="muted">A closed triangle mesh of the current shape, for 3D printing or CAD. Colours are not included.</p>
+      <div class="snap-opts">
+        <label class="field" for="meshCells">Detail
+          <select id="meshCells"><option value="48">draft</option><option value="64" selected>standard</option><option value="96">fine</option></select>
+        </label>
+        <label class="field" for="meshPieces">Pieces
+          <select id="meshPieces"><option value="main">largest only</option><option value="all">all, loose ones too</option></select>
+        </label>
+        <label class="field" for="meshSize">Longest side
+          <input type="number" id="meshSize" min="5" max="1000" step="1" value="100" inputmode="numeric"> mm
+        </label>
+        <label class="field" for="meshFormat">Format
+          <select id="meshFormat"><option value="stl">STL</option><option value="obj">OBJ</option></select>
+        </label>
+        <button class="btn btn-primary" id="meshGo" type="button">Build</button>
+      </div>
+      <div class="progress"><div class="bar" id="meshBar"></div></div>
+      <p class="mono muted" id="meshMsg" role="status"></p>
+      <ul class="mesh-notes muted" id="meshNotes" hidden></ul>
+      <div class="sheet-actions">
+        <button class="btn btn-primary" id="meshSave" type="button" hidden>Save STL</button>
       </div>
     </div>
   </div>
