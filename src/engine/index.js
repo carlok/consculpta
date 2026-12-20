@@ -29,6 +29,7 @@ import {
   tag,
   val,
 } from './genome.js';
+import { buildMesh, meshSteps, modelFrom, surfaceFn, toOBJ, toSTL } from './mesh.js';
 import { fbmJS, seedVec, snoise } from './noise.js';
 import { BY_KIND, LANG, NCHILD, OPS } from './ops.js';
 import { palCSS, paletteToGenes } from './palette.js';
@@ -40,6 +41,7 @@ import { cost, depth, grow, size } from './tree.js';
 export {
   BANK,
   BY_KIND,
+  buildMesh,
   cloneG,
   cost,
   crossover,
@@ -59,6 +61,8 @@ export {
   grow,
   js,
   LANG,
+  meshSteps,
+  modelFrom,
   mulberry32,
   mutate,
   NCHILD,
@@ -81,7 +85,10 @@ export {
   startGenome,
   stats,
   strandP,
+  surfaceFn,
   tag,
+  toOBJ,
+  toSTL,
   uniforms,
   val,
   viable,
@@ -138,6 +145,12 @@ const engine = {
   NCHILD,
   BANK,
   fbmJS,
+  surfaceFn,
+  meshSteps,
+  buildMesh,
+  modelFrom,
+  toSTL,
+  toOBJ,
 };
 
 export default engine;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 test.describe('Consculpta legacy site', () => {
@@ -262,6 +263,66 @@ test.describe('Consculpta legacy site', () => {
     await page.reload();
     await expect(page.locator('#plateId')).toHaveText('G1 · 74C8');
     await expect(page.locator('#snapFrame')).toHaveValue('square');
+  });
+
+  test('3D model builds, saves a closed STL and clears when the specimen changes', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.goto('/consculpta/');
+    await expect(page.locator('#plateId')).toHaveText('G1 · 74C8');
+    await page.locator('#mesh').click();
+    await expect(page.locator('#sheetTitle')).toHaveText('3D model');
+    await expect(page.locator('#meshSave')).toBeHidden();
+    await page.locator('#meshCells').selectOption('48');
+    await page.locator('#meshGo').click();
+    await expect(page.locator('#meshSave')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#meshMsg')).toContainText('100.0');
+    await expect(page.locator('#meshNotes')).toContainText('left out');
+
+    // Size applies without a rebuild.
+    await page.locator('#meshSize').fill('50');
+    await page.locator('#meshSize').blur();
+    await expect(page.locator('#meshMsg')).toContainText('50.0');
+
+    const [stl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#meshSave').click(),
+    ]);
+    expect(stl.suggestedFilename()).toBe('consculpta-G1-74C8.stl');
+    const bytes = readFileSync(await stl.path());
+    const n = bytes.readUInt32LE(80);
+    expect(bytes.length).toBe(84 + 50 * n);
+    // Closed: every edge is shared by exactly two triangles, once in each direction.
+    const edges = new Map();
+    for (let i = 0; i < n; i++) {
+      const v = [0, 1, 2].map((c) =>
+        bytes.subarray(96 + 50 * i + 12 * c, 108 + 50 * i + 12 * c).toString('hex'),
+      );
+      for (let c = 0; c < 3; c++) {
+        const [a, b] = [v[c], v[(c + 1) % 3]];
+        const [key, way] = a < b ? [a + b, 1] : [b + a, -1];
+        edges.set(key, (edges.get(key) ?? 0) + way);
+      }
+    }
+    expect([...edges.values()].filter((sum) => sum !== 0)).toHaveLength(0);
+
+    await page.locator('#meshFormat').selectOption('obj');
+    const [obj] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#meshSave').click(),
+    ]);
+    expect(obj.suggestedFilename()).toBe('consculpta-G1-74C8.obj');
+    expect(readFileSync(await obj.path(), 'utf8').slice(0, 400)).toContain('# Genome: nsb3.');
+
+    await page.locator('#sheetClose').click();
+    await page.locator('#random').click();
+    await page.locator('#mesh').click();
+    await expect(page.locator('#meshSave')).toBeHidden();
+    await expect(page.locator('#meshMsg')).toContainText('The shape has changed');
+    await page.reload();
+    await expect(page.locator('#meshFormat')).toHaveValue('obj');
+    await expect(page.locator('#meshSize')).toHaveValue('50');
   });
 
   test('orbit hint retires after the first drag and stays retired', async ({ page }) => {
